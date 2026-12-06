@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>日本移民資料視覺化</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --line:#e3e6ea; --text:#1f2328;
+    --muted:#667085; --accent:#1f6feb; --accent-dark:#1558c0;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:28px 20px 40px; background:var(--bg); color:var(--text);
+    font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+    line-height:1.6;
+  }
+  .wrap{max-width:960px; margin:0 auto;}
+  h1{font-size:26px; margin:0 0 8px;}
+  .lead{color:var(--muted); font-size:14.5px; margin:0 0 22px;}
+  .note{
+    background:#eef4ff; border:1px solid #cfe0ff; color:#1d4ed8;
+    border-radius:10px; padding:12px 14px; font-size:13.5px; margin:0 0 24px;
+  }
+  h2{font-size:16px; color:var(--muted); margin:26px 0 10px; font-weight:600;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px;}
+  .card{
+    display:block; background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:18px 18px 16px; text-decoration:none; color:inherit; transition:border-color .15s, box-shadow .15s, transform .15s;
+  }
+  .card:hover{border-color:var(--accent); box-shadow:0 6px 18px rgba(31,111,235,.10); transform:translateY(-1px);}
+  .card h3{font-size:17px; margin:0 0 6px; color:var(--accent);}
+  .card p{margin:0; font-size:13.5px; color:var(--muted);}
+  .tag{display:inline-block; font-size:11.5px; background:#f2f4f7; color:#475467; border:1px solid var(--line); border-radius:999px; padding:1px 8px; margin-bottom:8px;}
+  .tag.main{background:#eaf7ee; color:#0a6b2b; border-color:#c7e9d2;}
+  footer{margin-top:30px; font-size:12.5px; color:var(--muted);}
+  code{background:#eef1f5; padding:1px 5px; border-radius:4px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>日本移民資料視覺化</h1>
+  <p class="lead">資料來源：WRA 拘留營名冊。所有統計都在你的瀏覽器完成，名冊與 codebook 不會上傳到網路。</p>
+
+  <div class="note">
+    <b>使用方式：</b>點進任一工具 → 上傳 <code>wra_拘留營名冊.csv</code> 與 <code>cl_251.csv</code> → 產生圖表。<br>
+    資料檔請留在自己的電腦；這個網站只放 HTML 工具，不含任何名冊資料。
+  </div>
+
+  <h2>主要工具</h2>
+  <div class="grid">
+    <a class="card" href="immigrant_occupation_age_stacked.html">
+      <span class="tag main">本次作業</span>
+      <h3>日本移民職業的年齡組成</h3>
+      <p>依課本常提到的移民職業（農業、園藝、漁業、家事服務、洗衣、罐頭廠、鋸木廠）呈現各年齡層組成，可自行增減職業。</p>
+    </a>
+
+    <a class="card" href="age_birthplace_stacked.html">
+      <span class="tag main">出生地</span>
+      <h3>各年齡層出生地分布</h3>
+      <p>以堆疊長條圖呈現不同年齡層的出生地組成，可切換人數與百分比。</p>
+    </a>
+
+    <a class="card" href="age_top10_stacked.html">
+      <span class="tag main">職業</span>
+      <h3>各年齡層前 10 大職業</h3>
+      <p>每個年齡層分別列出前 10 大職業，適合快速看出不同年齡層的職業差異。</p>
+    </a>
+  </div>
+
+  <h2>其他版本</h2>
+  <div class="grid">
+    <a class="card" href="age_occupation_stacked.html">
+      <span class="tag">職業</span>
+      <h3>各年齡前 10 大職業（分頁版）</h3>
+      <p>一次看一個年齡層的前 10 大職業，可用上一個／下一個年齡切換。</p>
+    </a>
+
+    <a class="card" href="immigrant_occupation_age_composition.html">
+      <span class="tag">職業</span>
+      <h3>日本移民職業年齡組成（勾選版）</h3>
+      <p>以關鍵字勾選常見移民職業，產生職業 × 年齡層的堆疊長條圖。</p>
+    </a>
+  </div>
+
+  <footer>
+    備註：含完整資料的預覽版 HTML 依規定未上傳，避免名冊資料公開。
+  </footer>
+</div>
+</body>
+</html>
