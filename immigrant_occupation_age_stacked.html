@@ -118,6 +118,7 @@ License: MIT
   預設只採計 <code>w_occupqual1</code>（主要／實際從事的職業），年齡以 <code>1942 − m_birthyear</code> 計算、只計 15 歲以上。
   一個職業一根長條、堆疊各年齡層，即「該職業的年齡組成」；可切換成「年齡層為長條」。
   查不到的職業代碼會標成 <code>CODEBOOK未收錄</code> 並排除，不會自行填入名稱；<code>24</code> 這類掉前導零的代碼會還原成 <code>024</code>。
+  可用「性別」與「世代（出生地）」篩選後重新產生圖表；百分比模式以各年齡層所選職業總數為分母，可避免年齡層人數落差造成誤判。
 </p>
 
 <div class="card">
@@ -153,6 +154,22 @@ License: MIT
       <label for="baseYear">基準年（用出生年換算年齡）</label>
       <input type="number" id="baseYear" value="1942" min="1900" max="2100" step="1" />
     </div>
+    <div class="field" id="genderField">
+      <label for="genderSel">性別</label>
+      <select id="genderSel">
+        <option value="" selected>全部</option>
+        <option value="M">男性</option>
+        <option value="F">女性</option>
+      </select>
+    </div>
+    <div class="field" id="originField">
+      <label for="originSel">世代（出生地）</label>
+      <select id="originSel">
+        <option value="" selected>全部</option>
+        <option value="jp">日本出生</option>
+        <option value="us">美國出生</option>
+      </select>
+    </div>
     <div class="field">
       <label for="metric">數值呈現</label>
       <select id="metric">
@@ -187,6 +204,7 @@ License: MIT
   <div class="toolbar" style="margin-top:14px;">
     <button id="runBtn">產生圖表</button>
     <button class="secondary" id="downloadBtn" disabled>下載摘要 CSV</button>
+    <button class="secondary" id="pngBtn" disabled>下載圖表 PNG</button>
   </div>
 </div>
 
@@ -235,6 +253,33 @@ let CODE_MAP = null;
 let ALL_OCC = [];        // [{code,label,count}]
 let charts = [];
 let lastResult = null;
+
+/* ============================================================
+   深化：性別／世代（日本出生 vs 美國出生）篩選
+   ============================================================ */
+const JP_BIRTH_KEYS = ['honshu','kyushu','shikoku','hokkaido','yezu','japan','urban prefectures'];
+function originClass(v){
+  const t = String(v == null ? '' : v).trim().toLowerCase();
+  if (!t) return '';
+  return JP_BIRTH_KEYS.some(k => t.indexOf(k) !== -1) ? 'jp' : 'us';
+}
+function rowPassesFilters(row){
+  const g = $('genderSel') ? $('genderSel').value : '';
+  if (g && String(row.m_gender == null ? '' : row.m_gender).trim().toUpperCase() !== g) return false;
+  const o = $('originSel') ? $('originSel').value : '';
+  if (o && originClass(row.w_birthplace) !== o) return false;
+  return true;
+}
+function filterLabel(){
+  const g = $('genderSel') ? $('genderSel').value : '';
+  const o = $('originSel') ? $('originSel').value : '';
+  const parts = [];
+  if (g === 'M') parts.push('男性');
+  if (g === 'F') parts.push('女性');
+  if (o === 'jp') parts.push('日本出生');
+  if (o === 'us') parts.push('美國出生');
+  return parts.length ? parts.join('、') : '全部';
+}
 
 /* ============================================================
    CSV 解析（PapaParse，失敗時用內建）
@@ -462,6 +507,13 @@ $('loadBtn').addEventListener('click', async () => {
     }
     updateBaseYearVisibility();
 
+    const hasGender = HEADERS.indexOf('m_gender') !== -1;
+    const hasOrigin = HEADERS.indexOf('w_birthplace') !== -1;
+    $('genderField').style.display = hasGender ? 'flex' : 'none';
+    $('originField').style.display = hasOrigin ? 'flex' : 'none';
+    if (!hasGender) $('genderSel').value = '';
+    if (!hasOrigin) $('originSel').value = '';
+
     $('configPanel').style.display = 'block';
     $('summaryPanel').style.display = 'block';
     $('summary').innerHTML =
@@ -477,6 +529,7 @@ $('loadBtn').addEventListener('click', async () => {
     $('results').innerHTML = '';
     lastResult = null;
     $('downloadBtn').disabled = true;
+    $('pngBtn').disabled = true;
     charts.forEach(c => { try { c.destroy(); } catch (e) {} });
     charts = [];
   } catch (err) {
@@ -515,6 +568,7 @@ function refreshOccupations(preserve){
 
   const counts = new Map();
   for (const row of ROWS){
+    if (!rowPassesFilters(row)) continue;
     const age = ageOf(row, ageCol, baseYear);
     if (age == null) continue;
     if (!include014 && age < 15) continue;
@@ -633,10 +687,12 @@ function runAnalysis(){
   const ci = new Map(codes.map((c, i) => [c, i]));
 
   const matrix = codes.map(() => new Array(groups.length).fill(0));
-  let rowsWithAge = 0, unmatched = 0, selectedHits = 0;
+  let rowsWithAge = 0, unmatched = 0, selectedHits = 0, filteredOut = 0;
+  const filter = filterLabel();
   const unmatchedMap = new Map();
 
   for (const row of ROWS){
+    if (!rowPassesFilters(row)) { filteredOut++; continue; }
     const age = ageOf(row, ageCol, baseYear);
     if (age == null) continue;
     const bin = ageBin(age, include014);
@@ -676,10 +732,11 @@ function runAnalysis(){
   const ageTotals = groups.map((_, g) => occs.reduce((s, o) => s + o.counts[g], 0));
   const grand = occs.reduce((s, o) => s + o.total, 0);
 
-  lastResult = { groups, occs, ageTotals, grand, metric, orient, col, unmatchedMap };
+  lastResult = { groups, occs, ageTotals, grand, metric, orient, col, unmatchedMap, filter, filteredOut };
 
-  renderResult({ groups, occs, ageTotals, grand, metric, orient, col, unmatched, unmatchedMap, rowsWithAge, include014, baseYear, ageCol });
+  renderResult({ groups, occs, ageTotals, grand, metric, orient, col, unmatched, unmatchedMap, rowsWithAge, include014, baseYear, ageCol, filter, filteredOut });
   $('downloadBtn').disabled = false;
+  $('pngBtn').disabled = false;
   setStatus('完成：已產生「' + occs.length + ' 個職業 × ' + groups.length + ' 個年齡層」的堆疊長條圖。', 'ok');
 }
 
@@ -708,10 +765,12 @@ function renderResult(R){
   const head = document.createElement('div');
   head.className = 'chart-head';
   head.innerHTML =
-    '<span class="chart-title">' + (R.orient === 'occ' ? '各職業的年齡組成' : '各年齡層的職業組成') + '</span>' +
+    '<span class="chart-title">' + (R.orient === 'occ' ? '各職業的年齡組成' : '各年齡層的職業組成') +
+      (R.filter && R.filter !== '全部' ? '（' + esc(R.filter) + '）' : '') + '</span>' +
     '<span class="badge">' + R.occs.length + ' 個職業</span>' +
     '<span class="badge gray">' + R.grand.toLocaleString() + ' 人次</span>' +
-    '<span class="badge gray">' + (R.include014 ? '含 0-14 歲' : '15 歲以上') + '</span>';
+    '<span class="badge gray">' + (R.include014 ? '含 0-14 歲' : '15 歲以上') + '</span>' +
+    (R.filter && R.filter !== '全部' ? '<span class="badge">' + esc(R.filter) + '</span>' : '');
   card.appendChild(head);
 
   const desc = document.createElement('div');
@@ -832,9 +891,14 @@ function renderResult(R){
     insight.innerHTML = '<b>快速看：</b>各職業人數最多的年齡層 — ' +
       R.occs.map((o, i) => esc(shortLabel(o.label, 26)) + '：' + parts[i]).join('；');
   } else {
-    const young = R.groups[0], old = R.groups[R.groups.length - 1];
-    insight.innerHTML = '<b>快速看：</b>最年輕組（' + esc(young) + '）' + R.ageTotals[0].toLocaleString() +
-      ' 人次；最年長組（' + esc(old) + '）' + R.ageTotals[R.ageTotals.length - 1].toLocaleString() + ' 人次。';
+    const bits = R.groups.map((g, gi) => {
+      let best = 0;
+      R.occs.forEach((o, i) => { if (o.counts[gi] > R.occs[best].counts[gi]) best = i; });
+      const o = R.occs[best];
+      return esc(g) + '：' + esc(shortLabel(o.label, 20)) + ' ' + o.counts[gi].toLocaleString() +
+        '（' + pct(o.counts[gi], R.ageTotals[gi]).toFixed(1) + '%）';
+    });
+    insight.innerHTML = '<b>快速看：</b>各年齡層人數最多的職業 — ' + bits.join('；');
   }
 
   /* --- table --- */
@@ -842,6 +906,7 @@ function renderResult(R){
 
   $('summary').innerHTML =
     '<b>已產生圖表</b>：' + R.occs.length + ' 個職業 × ' + R.groups.length + ' 個年齡層。<br>' +
+    '篩選條件：<b>' + esc(R.filter) + '</b>' + (R.filteredOut ? '（已排除 ' + R.filteredOut.toLocaleString() + ' 列）' : '') + '<br>' +
     '納入計算：<b>' + R.grand.toLocaleString() + '</b> 人次；有年齡資料：<b>' + R.rowsWithAge.toLocaleString() + '</b> 人；未對照代碼排除（全體）：<b>' + R.unmatched.toLocaleString() + '</b> 人次。<br>' +
     '<span class="hint">' + unmatchedNote(R.unmatchedMap) + '</span><br>' +
     '<span class="hint">職業欄位：<code>' + esc(R.col) + '</code>；年齡算法：' +
@@ -913,6 +978,38 @@ $('downloadBtn').addEventListener('click', () => {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}); 
+
+/* ============================================================
+   深化：篩選變更即時重繪、下載 PNG
+   ============================================================ */
+['genderSel','originSel'].forEach(id => {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener('change', () => {
+    if (!ROWS) return;
+    refreshOccupations(true);
+    if (!lastResult) return;
+    try { runAnalysis(); }
+    catch (err) { console.error(err); setStatus('重新產生失敗：' + (err && err.message ? err.message : err), 'error'); }
+  });
+});
+
+$('pngBtn').addEventListener('click', () => {
+  if (!charts.length) return;
+  try {
+    const url = charts[0].toBase64Image('image/png', 1);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'occupation_age_chart.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setStatus('已下載圖表 PNG。', 'ok');
+  } catch (err) {
+    console.error(err);
+    setStatus('下載 PNG 失敗：' + (err && err.message ? err.message : err), 'error');
+  }
 });
 </script>
 </body>
