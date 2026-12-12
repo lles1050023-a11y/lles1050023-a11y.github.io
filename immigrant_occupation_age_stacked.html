@@ -117,7 +117,8 @@ License: MIT
   上傳名冊 CSV 與 <code>cl_251.csv</code> 後，可用搜尋自行增減職業（至少 2 個）。
   預設只採計 <code>w_occupqual1</code>（主要／實際從事的職業），年齡以 <code>1942 − m_birthyear</code> 計算、只計 15 歲以上。
   一個職業一根長條、堆疊各年齡層，即「該職業的年齡組成」；可切換成「年齡層為長條」。
-  查不到的職業代碼會標成 <code>CODEBOOK未收錄</code> 並排除，不會自行填入名稱；<code>24</code> 這類掉前導零的代碼會還原成 <code>024</code>。
+  查不到的職業代碼會標成「代碼查無名稱」並排除，不會自行填入名稱；<code>24</code> 這類掉前導零的代碼會還原成 <code>024</code>。
+  職業名稱以中文顯示（依 <code>cl_251.csv</code> 的英文名稱翻譯），可用「職業名稱顯示」切回中英對照或英文原文；少數未提供中文譯名的罕見代碼會直接顯示英文。
   可用「性別」與「世代（出生地）」篩選後重新產生圖表；百分比模式以各年齡層所選職業總數為分母，可避免年齡層人數落差造成誤判。
 </p>
 
@@ -129,7 +130,7 @@ License: MIT
       <input type="file" id="dataFile" accept=".csv,text/csv" />
     </div>
     <div class="field grow">
-      <label for="cbFile">職業 codebook（cl_251.csv）</label>
+      <label for="cbFile">職業對照表（cl_251.csv）</label>
       <input type="file" id="cbFile" accept=".csv,text/csv" />
     </div>
     <div class="field">
@@ -184,6 +185,14 @@ License: MIT
         <option value="age">每根長條＝一個年齡層（看出職業組成）</option>
       </select>
     </div>
+    <div class="field">
+      <label for="nameMode">職業名稱顯示</label>
+      <select id="nameMode">
+        <option value="zh" selected>中文</option>
+        <option value="both">中英對照</option>
+        <option value="en">英文原文</option>
+      </select>
+    </div>
   </div>
 
   <div class="toolbar">
@@ -191,7 +200,7 @@ License: MIT
   </div>
 
   <div style="margin-top:8px;">
-    <label>選擇職業（至少 2 個；可用代碼或英文關鍵字搜尋，例如 farm、fish、maid）</label>
+    <label>選擇職業（至少 2 個；可用中文、英文或代碼搜尋，例如 蔬菜、farm、319）</label>
     <div class="occ-toolbar">
       <input type="text" id="occSearch" placeholder="搜尋職業代碼或名稱…" />
       <button class="secondary small" id="defaultBtn">套用課本預設 8 類</button>
@@ -203,8 +212,8 @@ License: MIT
 
   <div class="toolbar" style="margin-top:14px;">
     <button id="runBtn">產生圖表</button>
-    <button class="secondary" id="downloadBtn" disabled>下載摘要 CSV</button>
-    <button class="secondary" id="pngBtn" disabled>下載圖表 PNG</button>
+    <button class="secondary" id="downloadBtn" disabled>下載摘要表（CSV）</button>
+    <button class="secondary" id="pngBtn" disabled>下載圖表圖片（PNG）</button>
   </div>
 </div>
 
@@ -229,6 +238,87 @@ const AGE_COLORS = {
 };
 const PALETTE = ['#4e79a7','#f28e2b','#e15759','#76b7b2','#59a14f','#edc949','#af7aa1',
                  '#ff9da7','#9c755f','#bab0ab','#1b9e77','#d95f02','#7570b3','#e7298a'];
+
+/* ============================================================
+   中文職業名稱對照
+   依 cl_251.csv 的英文名稱翻譯，只作為「顯示」使用；
+   原始英文與代碼仍保留，圖表下方明細表可對照。
+   未列在此表的罕見代碼，會直接顯示 codebook 的英文原名。
+   ============================================================ */
+const OCC_ZH = {
+  '319':'蔬菜農工', '315':'水果農工', '309':'蔬菜農場經營者', '170':'售貨店員',
+  '072':'零售業經理', '340':'園丁與場地維護員（公園、墓地等）', '206':'一般家事女僕', '337':'農場管理員與領班',
+  '6X4':'體力操作工作', '305':'果農', '071':'旅館與餐廳經理', '736':'半技術駕駛（巴士、計程車、卡車、拖拉機）',
+  '1X4':'一般文書工作', '226':'廚師（家庭以外）', '338':'苗圃經營者與花卉栽培者', '316':'一般農場農工',
+  '339':'苗圃與景觀勞工', '330':'蔬果分級與包裝工', '804':'食品罐頭與保存（非技術工）', '101':'記帳員與出納（銀行以外）',
+  '757':'洗衣、清潔、染色與熨燙（半技術工）', '227':'服務生（家庭以外）', '232':'理髮師、美容師與美甲師', '73':'批發業經理',
+  '425':'女裝裁縫師', '387':'漁夫與採蠔工', '205':'家庭廚師', '105':'一般辦公室職員',
+  '201':'日雇工', '137':'速記員與打字員', '0-7':'管理與行政職業', '175':'銷售人員',
+  '098':'經理與行政人員（其他）', '204':'旅館雜工與庭院工', '133':'秘書', '557':'洗衣、清潔、染色與熨燙（技術工）',
+  '229':'廚房工作人員（旅館、餐廳、鐵路、輪船等）', '32':'教師與講師（其他）', '581':'汽車技師與維修工', '284':'管理員與教堂工友',
+  '223':'寄宿舍與旅社經營者', '224':'旅館與餐廳房務人員', '203':'家庭管家', '313':'特定作物農工',
+  '604':'食品罐頭與保存（半技術工）', '303':'特定作物農場經營者', '932':'建築非技術工（其他）', '97':'經理與行政人員（其他）',
+  '306':'一般農民', '104':'一般職員', '185':'業務員與銷售代理（消費者以外）', '627':'紡織品製造（半技術工）',
+  '631':'鋸木廠（半技術工）', '0-1':'專業職業', '207':'保母', '008':'神職人員',
+  '525':'木匠', '4X2':'機械行業', '180':'銷售員（直接面對消費者）', '625':'女裝裁縫（半技術）',
+  '6':'作家、編輯與記者', '308':'家禽養殖者', '4X6':'手工藝業', '25':'藥師',
+  '33':'受訓護士', '426':'裁縫師（男裝）', '134':'收發貨職員', '209':'家庭雜役',
+  '1X2':'記錄工作', '0-6':'半專業職業', '286':'搬運工（其他）', '024':'音樂家與音樂教師',
+  '735':'送貨員（半技術）', '444':'排版與植字工', '639':'木製品製造（半技術工）', '238':'助產士與實務護士',
+  '957':'洗衣、清潔、染色與熨燙（非技術工）', '760':'加油站與停車場服務員', '074':'商店採購員與部門主管', '460':'製鞋與修鞋匠（工廠以外）',
+  '318':'家禽農工', '2X5':'個人服務業', '013':'牙醫', '186':'業務員與銷售代理（消費者以外）',
+  '1':'會計師與審計員', '138':'庫存管理員', '157':'保險業務員', '043':'室內裝飾與櫥窗布置員',
+  '781':'汽車技師與維修工（半技術）', '583':'技師與維修工（其他）', '050':'實驗室技術員與助理', '026':'醫師與外科醫師',
+  '91':'採購代理與採購員（其他）', '107':'旅館櫃檯職員（其他）', '788':'倉儲、理貨、裝卸（半技術工）', '202':'家庭洗衣婦',
+  '152':'經紀與佣金公司業務員（其他）', '27':'社會與福利工作人員', '158':'送報童', '56':'攝影師',
+  '118':'一般產業職員', '68':'半專業職業（其他）', '536':'職業駕駛（巴士、計程車、卡車、拖拉機）', '221':'酒保',
+  '0-2':'專業職業', '332':'灌溉工作', '240':'休閒娛樂場所服務員（其他）', '591':'製造業領班',
+  '030':'小學與幼兒園教師', '594':'建築業領班', '471':'珠寶匠、鐘錶匠與金銀匠', '031':'中學教師與校長',
+  '597':'服務與娛樂業領班', '242':'醫院與機構服務員（其他）', '348':'農業技術工作（其他）', '039':'專業職業（其他）',
+  '161':'小販與沿街叫賣者', '3X1':'農業', '196':'乾洗與洗衣店店員', '4':'藝術家、雕塑家與美術教師',
+  '629':'原木與木材檢查、分級員（半技術）', '44':'商業美術設計師', '401':'麵包師傅', '768':'包裝、填充、標示、裝瓶（半技術工）',
+  '558':'肉品切割師（屠宰與包裝廠以外）', '117':'檔案管理員', '770':'鍋爐工（半技術）', '1X1':'計算工作',
+  '132':'醫師與牙醫助理', '610':'雜項食品生產（半技術工）', '410':'雜項食品生產（技術工）', '831':'鋸木廠（非技術工）',
+  '405':'糖果糕點製作（技術工）', '389':'漁業工作（其他）', '3':'建築師', '527':'油漆工（建築與維護）',
+  '963':'製造業非製程（非技術工）', '048':'製圖員', '052':'療癒與醫療服務（其他）', '429':'原木與木材檢查、分級員（技術）',
+  '225':'管家與旅館事務人員', '053':'驗光師', '475':'機械工', '307':'畜牧業者',
+  '123':'信差與辦公室跑腿', '046':'設計師', '088':'船長、大副、引水人與輪機師', '748':'水手與碼頭工（美國海軍以外）',
+  '57':'運動員、體育教練與裁判', '827':'紡織品製造（非技術工）', '87':'建築物管理員與監督', '314':'酪農農工',
+  '304':'酪農', '125':'辦公室機器操作員', '644':'排版與植字工（半技術）', '106':'金融機構職員（其他）',
+  '432':'櫥櫃木匠', '022':'律師與法官', '102':'記帳機器操作員', '222':'旅館行李員',
+};
+
+const COL_ZH = {
+  'w_occupqual1':'主要職業（第 1 順位）','w_occupqual2':'第 2 順位職業','w_occupqual3':'第 3 順位職業',
+  'w_occuppotn1':'可能職業（第 1 順位）','w_occuppotn2':'可能職業（第 2 順位）',
+  'm_birthyear':'出生年','m_gender':'性別','w_birthplace':'出生地','m_originalstate':'原居州',
+  'm_camp':'拘留營','m_familyno':'家庭編號','m_individualno':'個人編號',
+  'w_assemblycenter':'集合中心','w_originaladdress':'原住址','w_birthcountry':'父母出生國',
+  'w_fatheroccupus':'父親在美職業','w_motheroccupus':'母親在美職業'
+};
+
+function nameMode(){
+  const el = $('nameMode');
+  return el ? el.value : 'zh';
+}
+function zhName(code){
+  return OCC_ZH[String(code)] || '';
+}
+function occText(code, en, mode){
+  const m = mode || nameMode();
+  const zh = zhName(code);
+  if (m === 'en' || !zh) return en;
+  if (m === 'both') return zh + '（' + en + '）';
+  return zh;
+}
+function occChartLabel(code, en){
+  const m = nameMode();
+  return shortLabel(occText(code, en), m === 'both' ? 26 : (m === 'en' ? 34 : 20));
+}
+function colLabel(col){
+  const zh = COL_ZH[String(col)];
+  return zh ? zh + '（' + col + '）' : col;
+}
 
 function esc(s){
   return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -460,7 +550,7 @@ $('loadBtn').addEventListener('click', async () => {
   $('loadBtn').disabled = true;
 
   try {
-    setStatus('讀取 codebook（cl_251.csv）…', 'busy');
+    setStatus('讀取職業對照表（cl_251.csv）…', 'busy');
     const cbRes = await parseWithFallback(cbFile);
     const cbFields = cbRes.fields && cbRes.fields.length ? cbRes.fields : Object.keys(cbRes.data[0] || {});
     const cols = detectCodebookCols(cbFields);
@@ -483,7 +573,7 @@ $('loadBtn').addEventListener('click', async () => {
     } else {
       occCols.forEach(col => {
         const opt = document.createElement('option');
-        opt.value = col; opt.textContent = col;
+        opt.value = col; opt.textContent = colLabel(col);
         if (col === 'w_occupqual1') opt.selected = true;
         occSel.appendChild(opt);
       });
@@ -500,7 +590,7 @@ $('loadBtn').addEventListener('click', async () => {
     } else {
       ageCols.forEach(col => {
         const opt = document.createElement('option');
-        opt.value = col; opt.textContent = col;
+        opt.value = col; opt.textContent = colLabel(col);
         if (col === 'm_birthyear') opt.selected = true;
         ageSel.appendChild(opt);
       });
@@ -518,8 +608,8 @@ $('loadBtn').addEventListener('click', async () => {
     $('summaryPanel').style.display = 'block';
     $('summary').innerHTML =
       '<b>名冊</b>：' + esc(dataFile.name) + '（' + ROWS.length.toLocaleString() + ' 列 × ' + HEADERS.length + ' 欄）<br>' +
-      '<b>Codebook</b>：' + esc(cbFile.name) + '（' + cbRes.data.length.toLocaleString() + ' 筆；代碼欄 <code>' + esc(cols.codeCol) + '</code>，名稱欄 <code>' + esc(cols.meanCol) + '</code>）<br>' +
-      '<b>自動偵測</b>：職業欄 <code>' + esc(occCols.join(', ') || '無') + '</code>；年齡欄 <code>' + esc(ageCols.join(', ') || '無') + '</code>';
+      '<b>職業對照表</b>：' + esc(cbFile.name) + '（' + cbRes.data.length.toLocaleString() + ' 筆；代碼欄 <code>' + esc(cols.codeCol) + '</code>，名稱欄 <code>' + esc(cols.meanCol) + '</code>）<br>' +
+      '<b>自動偵測</b>：職業欄 <code>' + esc(occCols.map(colLabel).join('、') || '無') + '</code>；年齡欄 <code>' + esc(ageCols.map(colLabel).join('、') || '無') + '</code>';
 
     // 首次建立職業清單，套用課本預設
     refreshOccupations(false);
@@ -599,7 +689,7 @@ function renderOccList(checkedCodes){
   for (const o of ALL_OCC){
     const lab = document.createElement('label');
     lab.className = 'occ-item';
-    lab.dataset.text = (o.code + ' ' + o.label).toLowerCase();
+    lab.dataset.text = (o.code + ' ' + o.label + ' ' + zhName(o.code)).toLowerCase();
     const cb = document.createElement('input');
     cb.type = 'checkbox';
     cb.value = o.code;
@@ -609,7 +699,7 @@ function renderOccList(checkedCodes){
     code.textContent = o.code;
     const name = document.createElement('span');
     name.className = 'occ-name';
-    name.textContent = o.label;
+    name.textContent = occText(o.code, o.label);
     const n = document.createElement('span');
     n.className = 'occ-n';
     n.textContent = o.count.toLocaleString();
@@ -746,10 +836,10 @@ function runAnalysis(){
 function pct(n, d){ return d ? (100 * n / d) : 0; }
 
 function unmatchedNote(map){
-  if (!map || !map.size) return 'CODEBOOK未收錄：無。';
+  if (!map || !map.size) return '代碼查無名稱：無。';
   const items = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
   const shown = items.slice(0, 12).map(([raw, n]) => '「' + esc(raw) + '」×' + n.toLocaleString());
-  return 'CODEBOOK未收錄（已排除，未自行命名）：' + shown.join('、') +
+  return '代碼查無名稱（CODEBOOK 未收錄，已排除、未自行命名）：' + shown.join('、') +
     (items.length > 12 ? '… 共 ' + items.length + ' 種代碼' : '');
 }
 
@@ -761,7 +851,7 @@ function renderResult(R){
   const card = document.createElement('div');
   card.className = 'chart-card';
 
-  const occNames = R.occs.map(o => o.code + ' ' + o.label).join('、');
+  const occNames = R.occs.map(o => o.code + ' ' + occText(o.code, o.label)).join('、');
   const head = document.createElement('div');
   head.className = 'chart-head';
   head.innerHTML =
@@ -803,7 +893,7 @@ function renderResult(R){
   /* --- datasets --- */
   let labels, datasets, xTitle;
   if (R.orient === 'occ'){
-    labels = R.occs.map(o => shortLabel(o.label, 40));
+    labels = R.occs.map(o => occChartLabel(o.code, o.label));
     datasets = R.groups.map((g, gIdx) => ({
       label: g,
       data: R.occs.map(o => R.metric === 'pct' ? +pct(o.counts[gIdx], o.total).toFixed(2) : o.counts[gIdx]),
@@ -814,7 +904,7 @@ function renderResult(R){
   } else {
     labels = R.groups.slice();
     datasets = R.occs.map((o, i) => ({
-      label: shortLabel(o.label, 34),
+      label: occChartLabel(o.code, o.label),
       data: R.groups.map((g, gIdx) => R.metric === 'pct' ? +pct(o.counts[gIdx], R.ageTotals[gIdx]).toFixed(2) : o.counts[gIdx]),
       backgroundColor: PALETTE[i % PALETTE.length],
       borderWidth: 0
@@ -838,7 +928,7 @@ function renderResult(R){
               if (!items.length) return '';
               const i = items[0].dataIndex;
               return R.orient === 'occ'
-                ? (R.occs[i].code + '  ' + R.occs[i].label)
+                ? (R.occs[i].code + '  ' + occText(R.occs[i].code, R.occs[i].label))
                 : R.groups[i];
             },
             label: (item) => {
@@ -850,7 +940,7 @@ function renderResult(R){
               const o = R.occs[item.datasetIndex];
               const gi = item.dataIndex;
               const n = o.counts[gi];
-              return o.code + '：' + n.toLocaleString() + ' 人次（' + pct(n, R.ageTotals[gi]).toFixed(1) + '%）';
+              return o.code + ' ' + occText(o.code, o.label) + '：' + n.toLocaleString() + ' 人次（' + pct(n, R.ageTotals[gi]).toFixed(1) + '%）';
             },
             afterBody: (items) => {
               if (!items.length) return '';
@@ -889,13 +979,13 @@ function renderResult(R){
       return R.groups[best] + '（' + pct(o.counts[best], o.total).toFixed(1) + '%）';
     });
     insight.innerHTML = '<b>快速看：</b>各職業人數最多的年齡層 — ' +
-      R.occs.map((o, i) => esc(shortLabel(o.label, 26)) + '：' + parts[i]).join('；');
+      R.occs.map((o, i) => esc(shortLabel(occText(o.code, o.label), 18)) + '：' + parts[i]).join('；');
   } else {
     const bits = R.groups.map((g, gi) => {
       let best = 0;
       R.occs.forEach((o, i) => { if (o.counts[gi] > R.occs[best].counts[gi]) best = i; });
       const o = R.occs[best];
-      return esc(g) + '：' + esc(shortLabel(o.label, 20)) + ' ' + o.counts[gi].toLocaleString() +
+      return esc(g) + '：' + esc(shortLabel(occText(o.code, o.label), 18)) + ' ' + o.counts[gi].toLocaleString() +
         '（' + pct(o.counts[gi], R.ageTotals[gi]).toFixed(1) + '%）';
     });
     insight.innerHTML = '<b>快速看：</b>各年齡層人數最多的職業 — ' + bits.join('；');
@@ -909,7 +999,7 @@ function renderResult(R){
     '篩選條件：<b>' + esc(R.filter) + '</b>' + (R.filteredOut ? '（已排除 ' + R.filteredOut.toLocaleString() + ' 列）' : '') + '<br>' +
     '納入計算：<b>' + R.grand.toLocaleString() + '</b> 人次；有年齡資料：<b>' + R.rowsWithAge.toLocaleString() + '</b> 人；未對照代碼排除（全體）：<b>' + R.unmatched.toLocaleString() + '</b> 人次。<br>' +
     '<span class="hint">' + unmatchedNote(R.unmatchedMap) + '</span><br>' +
-    '<span class="hint">職業欄位：<code>' + esc(R.col) + '</code>；年齡算法：' +
+    '<span class="hint">職業欄位：<code>' + esc(colLabel(R.col)) + '</code>；年齡算法：' +
     (isBirthYearCol(R.ageCol) ? ('基準年 ' + R.baseYear + ' − ' + esc(R.ageCol)) : ('直接使用 ' + esc(R.ageCol))) +
     '；分組：' + (R.include014 ? '0-14、' : '') + '15-19、20-29、30-39、40-49、50-59、60+。</span>';
 }
@@ -921,7 +1011,9 @@ function buildTableHTML(R){
     R.groups.forEach(g => { h += '<th class="num">' + esc(g) + '</th>'; });
     h += '<th class="num">合計</th><th>人數最多年齡層</th></tr></thead><tbody>';
     R.occs.forEach((o, i) => {
-      h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(o.label) + '</td><td><code>' + esc(o.code) + '</code></td>';
+      const zhCell = occText(o.code, o.label);
+      const enLine = (nameMode() === 'zh' && zhName(o.code)) ? '<div class="hint">' + esc(o.label) + '</div>' : '';
+      h += '<tr><td class="num">' + (i + 1) + '</td><td>' + esc(zhCell) + enLine + '</td><td><code>' + esc(o.code) + '</code></td>';
       o.counts.forEach(n => {
         h += '<td class="num">' + n.toLocaleString() + '<div class="pct">' + pct(n, o.total).toFixed(1) + '%</div></td>';
       });
@@ -939,7 +1031,7 @@ function buildTableHTML(R){
   }
 
   let h = '<thead><tr><th>年齡層</th>';
-  R.occs.forEach(o => { h += '<th class="num">' + esc(o.code) + '<div class="hint">' + esc(shortLabel(o.label, 22)) + '</div></th>'; });
+  R.occs.forEach(o => { h += '<th class="num">' + esc(o.code) + '<div class="hint">' + esc(shortLabel(occText(o.code, o.label), 16)) + '</div></th>'; });
   h += '<th class="num">合計</th></tr></thead><tbody>';
   R.groups.forEach((g, gi) => {
     h += '<tr><td>' + esc(g) + '</td>';
@@ -956,15 +1048,15 @@ function buildTableHTML(R){
 }
 
 /* ============================================================
-   下載摘要 CSV（長格式）
+   下載摘要表（CSV，長格式）
    ============================================================ */
 $('downloadBtn').addEventListener('click', () => {
   if (!lastResult) return;
   const R = lastResult;
-  const rows = [['occupation_code','occupation','age_group','count','pct_of_occupation']];
+  const rows = [['occupation_code','occupation','occupation_zh','age_group','count','pct_of_occupation']];
   R.occs.forEach(o => {
     R.groups.forEach((g, gi) => {
-      rows.push([o.code, o.label, g, o.counts[gi], pct(o.counts[gi], o.total).toFixed(2)]);
+      rows.push([o.code, o.label, zhName(o.code), g, o.counts[gi], pct(o.counts[gi], o.total).toFixed(2)]);
     });
   });
   const csv = rows.map(r => r.map(cell => {
@@ -983,7 +1075,7 @@ $('downloadBtn').addEventListener('click', () => {
 /* ============================================================
    深化：篩選變更即時重繪、下載 PNG
    ============================================================ */
-['genderSel','originSel'].forEach(id => {
+['genderSel','originSel','nameMode'].forEach(id => {
   const el = $(id);
   if (!el) return;
   el.addEventListener('change', () => {
@@ -1005,10 +1097,10 @@ $('pngBtn').addEventListener('click', () => {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setStatus('已下載圖表 PNG。', 'ok');
+    setStatus('已下載圖表圖片。', 'ok');
   } catch (err) {
     console.error(err);
-    setStatus('下載 PNG 失敗：' + (err && err.message ? err.message : err), 'error');
+    setStatus('下載圖片失敗：' + (err && err.message ? err.message : err), 'error');
   }
 });
 </script>
